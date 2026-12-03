@@ -29,7 +29,7 @@ Kebimbangan utama cikgu ialah app akan **down**. Sebab itu setiap hari data akan
 ## 3. Keputusan cikgu
 
 ### 3.1 Login
-- **Satu akaun DELIMa sekolah** (@moe-dl.edu.my) dikongsi oleh semua guru. Guru log masuk dengan butang "Log masuk dengan Google".
+- **Satu ID sekolah dan satu kata laluan** dikongsi oleh semua guru (tidak lagi menggunakan login DELIMa/Google — keputusan cikgu 3 Dis). Guru log masuk sekali, dan app mengingatnya sehingga guru log keluar. Admin boleh menukar kata laluan sekolah (selepas PIN).
 - App **tidak** merekod siapa yang menandakan kehadiran. Cikgu akan menyemak sendiri dengan jadual waktu.
 - **Paparan admin dikunci dengan PIN** yang hanya diketahui pentadbir, di atas login yang sama. PIN boleh ditukar.
 
@@ -51,10 +51,10 @@ Kebimbangan utama cikgu ialah app akan **down**. Sebab itu setiap hari data akan
 - Semasa app down, guru **mengambil kehadiran terus dalam Sheet** (pilihan B). Selepas app pulih, data dibawa balik ke app.
 
 ### 3.6 Teknologi
-- **Supabase** (pelan berbayar, dilanggan cikgu) sebagai pangkalan data utama dan login (Google OAuth). Projek tidak di-pause dan ada backup harian Supabase, manakala Google Sheet kekal sebagai pelan kecemasan.
+- **Supabase** (pelan berbayar, dilanggan cikgu) sebagai pangkalan data utama dan login (Supabase Auth, emel + kata laluan; ID sekolah dipetakan secara dalaman kepada satu emel tetap). Projek tidak di-pause dan ada backup harian Supabase, manakala Google Sheet kekal sebagai pelan kecemasan.
 - Simpanan data: **hanya murid tidak hadir** + satu rekod "kelas sudah diambil" setiap kelas setiap hari; murid tiada rekod = hadir. Anggaran ~20–30 MB setahun *(keputusan Claude)*.
 - **GitHub** untuk kod dan hosting frontend (GitHub Pages).
-- **Google Apps Script** dalam Sheet yang disimpan di Drive akaun DELIMa sekolah, untuk backup dan untuk membawa data balik ke app.
+- **Google Apps Script** dalam Sheet yang disimpan di Drive **akaun DELIMa sekolah** (cadangan Claude, supaya Sheet kekal milik sekolah; boleh ditukar ke akaun Google lain), untuk backup dan untuk membawa data balik ke app.
 
 ### 3.7 Rupa
 - Bahagian atas app memaparkan **logo + "E-hadir"** sahaja, tanpa nama sekolah. **Admin memuat naik logo sekolah** dalam paparan admin (disimpan dalam tetapan pangkalan data sebagai imej kecil ≤ 300 KB). Logo yang sama digunakan sebagai ikon app di skrin utama telefon. Sebelum logo dimuat naik, ruang logo dibiarkan kosong.
@@ -63,11 +63,11 @@ Kebimbangan utama cikgu ialah app akan **down**. Sebab itu setiap hari data akan
 
 ## 4. Reka bentuk
 
-### 4.1 Langkah pertama: ujian login DELIMa (sebelum membina apa-apa)
-Sesetengah domain DELIMa menyekat log masuk ke app pihak ketiga. Sebelum membina apa-apa yang lain, buat satu halaman ujian kecil (Supabase + Google OAuth) dan cuba log masuk dengan akaun DELIMa sekolah. **Jika gagal, berhenti dan bincang semula dengan cikgu.** Pilihan ganti ialah membina terus dalam Apps Script.
+### 4.1 Login
+Skrin login: logo, "E-hadir", medan **ID sekolah** dan **Kata laluan**, dan butang "Log masuk". Tiada login Google/DELIMa, jadi risiko sekatan DELIMa tidak lagi wujud.
 
 ### 4.2 Skrin guru (telefon dahulu)
-1. **Login:** logo sekolah, "E-hadir" dan butang "Log masuk dengan Google".
+1. **Login:** logo sekolah, "E-hadir", medan ID sekolah dan kata laluan, dan butang "Log masuk".
 2. **Utama:** tarikh hari ini dan kad besar untuk setiap kelas, dikumpulkan mengikut tingkatan. Setiap kad menunjukkan status: ✓ hijau "28/30 · 7:52" jika sudah diambil, atau "belum".
 3. **Tanda kehadiran:** semua murid secara lalai bertanda **hadir**. Guru hanya mengetik murid yang tidak hadir. Butang besar "Hantar" diletakkan di bawah, dengan kiraan langsung seperti "28 hadir · 2 tidak hadir".
 4. **Siap:** "Siap ✓ 28/30 hadir · 7:52 pagi", kemudian kembali ke skrin utama.
@@ -86,7 +86,7 @@ Cikgu mahu **sebab tidak hadir**. Senarai sebab yang ditetapkan cikgu: **1. Saki
 - **Muat turun laporan:** Excel dan PDF.
 - **Urus murid:** tambah, ubah, pindah kelas, dan padam. Padam ialah *soft delete*, iaitu murid disembunyikan tetapi rekod lamanya kekal. Murid juga boleh dimuat naik secara pukal daripada fail Excel.
 - **Urus kelas:** tambah, ubah nama dan susun kelas.
-- **Tukar PIN admin.**
+- **Tukar PIN admin** dan **tukar kata laluan sekolah**.
 - **Muat naik logo sekolah.**
 - **Konflik bawa balik:** senarai rekod yang bercanggah antara app dan Sheet, supaya admin boleh memilih yang betul (lihat 4.6).
 
