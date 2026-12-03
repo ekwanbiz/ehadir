@@ -1,5 +1,5 @@
 // Service worker E-hadir: cache app shell supaya app boleh dibuka tanpa internet.
-const CACHE = 'ehadir-v3';
+const CACHE = 'ehadir-v4';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'css/tokens.css', 'css/app.css', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/app.js', 'js/api.js', 'js/config.js', 'js/dates.js', 'js/router.js', 'js/ui.js', 'js/outbox.js', 'js/shell.js',
   'js/views/login.js', 'js/views/home.js', 'js/views/mark.js', 'js/views/done.js',

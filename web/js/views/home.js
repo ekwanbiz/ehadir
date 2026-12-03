@@ -4,6 +4,10 @@ import { todayMY, formatShortMY, formatTime, isSchoolDay, recentSchoolDays } fro
 import { frame } from '../shell.js';
 import { outbox, flushOutbox } from '../app.js';
 
+// Label pendek cip tarikh: "Rab 2/12".
+const HARI = ['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab'];
+const dayChip = d => `${HARI[new Date(d + 'T00:00:00Z').getUTCDay()]} ${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
+
 const cache = {
   get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
@@ -37,8 +41,8 @@ export async function render(root) {
             <div class="brand-sub">${b.school_name ? html`${b.school_name} · ` : ''}${formatShortMY(realToday)}</div></div></div>
           <a class="icon-btn" href="#/keluar" aria-label="Log keluar" style="color:#fff">${icon('out')}</a>
         </div>
-        <div class="chips" role="group" aria-label="Pilih tarikh" style="overflow-x:auto; flex-wrap:nowrap">
-          ${[...new Set([realToday, ...recentSchoolDays(realToday, new Set(holidays.map(h => h.date)), 7)])].map(d => html`<button class="chip" data-day="${d}" aria-pressed="${d === today}">${d === realToday ? 'Hari ini' : formatShortMY(d)}</button>`)}
+        <div class="chips days" role="group" aria-label="Pilih tarikh">
+          ${[...new Set([realToday, ...recentSchoolDays(realToday, new Set(holidays.map(h => h.date)), 7)])].map(d => html`<button class="chip" data-day="${d}" aria-pressed="${d === today}">${d === realToday ? 'Hari ini' : dayChip(d)}</button>`)}
         </div>
         ${schoolDay ? html`
         <div style="display:flex; flex-direction:column; gap:8px">
