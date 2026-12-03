@@ -59,6 +59,7 @@ Kebimbangan utama cikgu ialah app akan **down**. Sebab itu setiap hari data akan
 ### 3.7 Rupa
 - Bahagian atas app memaparkan **logo + "E-hadir"** sahaja, tanpa nama sekolah. **Admin memuat naik logo sekolah** dalam paparan admin (disimpan dalam tetapan pangkalan data sebagai imej kecil ≤ 300 KB). Logo yang sama digunakan sebagai ikon app di skrin utama telefon. Sebelum logo dimuat naik, ruang logo dibiarkan kosong.
 - Tidak bersemak, dengan UX yang sangat lancar.
+- **Dua paparan:** telefon (guru menanda kehadiran) dan **dashboard web untuk komputer** (analisis dan admin). Pada skrin lebar, app memaparkan menu sisi biru tua (Hari ini, Analisis kehadiran, Murid, Perlu perhatian, Urus murid & kelas, Hari cuti, Log perubahan, Tetapan) dengan kad angka, carta, senarai dan jadual dalam satu skrin. Rujukan: artboard "Dashboard web (komputer) · A".
 - **Arah rupa dipilih: A "Lencana"**: biru tua #13294B, emas #E3A92B, latar #F4F1EA, hijau hadir #1F7A4D, jingga tidak hadir #B4430E, fon Bricolage Grotesque. Rujukan skrin: https://claude.ai/artifact/HzcYM55iYgpmhre4LCMPoZ (Utama, Tanda, Panel sebab, Siap, Ringkasan).
 
 ## 4. Reka bentuk
