@@ -5,6 +5,8 @@ export const SUPABASE_ANON_KEY = 'sb_publishable_QoJtY27joENOFj4bvUf5yg_1VljlpAk
 export const EMAIL_DOMAIN = 'ehadir.local';
 
 // ID sekolah → emel dalaman Supabase Auth.
+// Jika pengguna menaip emel penuh, guna terus (untuk percubaan dengan akaun sedia ada).
 export function idToEmail(id) {
-  return `${String(id).trim().toLowerCase()}@${EMAIL_DOMAIN}`;
+  const v = String(id).trim().toLowerCase();
+  return v.includes('@') ? v : `${v}@${EMAIL_DOMAIN}`;
 }
