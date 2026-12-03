@@ -94,6 +94,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   perform require_admin(p_token);
   update students set active = false where id = p_id;
+  update student_classes set valid_to = greatest(valid_from, today_my() - 1) where student_id = p_id and valid_to is null;
   perform log_admin('deactivate_student', null, p_id);
 end $$;
 
