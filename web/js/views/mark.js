@@ -21,6 +21,7 @@ export async function render(root, params) {
   const date = params.date || todayMY();
   const token = backfill ? adminToken() : null;
   const main = frame(root, backfill ? 'admin-backfill' : 'home');
+  root.querySelector('.bottom-nav')?.remove(); // skrin tanda: fokus, butang Hantar tidak dilindungi menu
   const overview = store.get('ehadir_overview_' + date) || [];
   let info = overview.find(r => r.class_id === params.id);
   let roster = store.get(`ehadir_roster_${params.id}_${date}`) || store.get(`ehadir_roster_${params.id}`);
