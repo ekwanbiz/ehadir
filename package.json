@@ -1,0 +1,13 @@
+{
+  "name": "e-hadir",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "dummy": "node supabase/seed/generate-dummy.mjs > supabase/seed/dummy.sql",
+    "gas": "node scripts/build-gas.mjs"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.0"
+  }
+}

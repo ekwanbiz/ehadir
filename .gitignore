@@ -1,0 +1,5 @@
+.superpowers/
+node_modules/
+supabase/seed/dummy.sql
+tests/e2e/out/
+gas/dist/
