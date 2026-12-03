@@ -17,12 +17,19 @@ begin
                                     when 'kelas' then upper(c.name) = upper(p_scope_id) end
   ), taken as (
     select cd.class_id, cd.date from class_days cd join cls on cls.id = cd.class_id join days using (date)
-  ), per as (
-    select t.class_id, t.date,
-           (select count(*) from student_classes sc where sc.class_id = t.class_id and sc.valid_from <= t.date
-              and (sc.valid_to is null or sc.valid_to >= t.date)) as members,
-           (select count(*) from absences a where a.class_id = t.class_id and a.date = t.date) as absent
+  ), mem as (
+    select t.class_id, t.date, count(sc.student_id) as members
       from taken t
+      left join student_classes sc on sc.class_id = t.class_id and sc.valid_from <= t.date
+                                  and (sc.valid_to is null or sc.valid_to >= t.date)
+     group by t.class_id, t.date
+  ), abs_ as (
+    select a.class_id, a.date, count(*) as absent
+      from absences a join taken t on t.class_id = a.class_id and t.date = a.date
+     group by a.class_id, a.date
+  ), per as (
+    select m.class_id, m.date, m.members, coalesce(x.absent, 0) as absent
+      from mem m left join abs_ x on x.class_id = m.class_id and x.date = m.date
   ), bars as (
     select case p_scope when 'semua' then 'T' || c.form when 'tingkatan' then c.name else to_char(p.date, 'DD/MM') end as label,
            min(case p_scope when 'semua' then c.form when 'tingkatan' then c.sort else 0 end) as k1,
