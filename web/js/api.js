@@ -49,3 +49,13 @@ export function applyIcon(b) {
 
 export const adminToken = () => sessionStorage.getItem('ehadir_admin_token');
 export const setAdminToken = t => (t ? sessionStorage.setItem('ehadir_admin_token', t) : sessionStorage.removeItem('ehadir_admin_token'));
+
+// Senarai kelas aktif (dibenarkan oleh RLS untuk akaun sekolah).
+export async function listClasses() {
+  try {
+    const { data, error } = await sb.from('classes').select('id,name,form,sort').eq('active', true).order('form').order('sort');
+    if (error) throw error;
+    localStorage.setItem('ehadir_classes', JSON.stringify(data));
+    return data;
+  } catch { try { return JSON.parse(localStorage.getItem('ehadir_classes')) || []; } catch { return []; } }
+}
