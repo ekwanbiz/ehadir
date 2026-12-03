@@ -10,8 +10,7 @@ returns table(student_id uuid, name text)
 language sql stable security definer set search_path = public as $$
   select s.id, s.name
     from student_classes sc join students s on s.id = sc.student_id
-   where sc.class_id = p_class and sc.valid_from <= p_date and (sc.valid_to is null or sc.valid_to >= p_date)
-     and s.active $$;
+   where sc.class_id = p_class and sc.valid_from <= p_date and (sc.valid_to is null or sc.valid_to >= p_date) $$;
 
 create or replace function submit_class_day(
   p_class uuid, p_date date, p_absences jsonb, p_marked_at timestamptz, p_source text, p_token uuid default null)
@@ -20,7 +19,8 @@ language plpgsql security definer set search_path = public as $$
 declare
   v_admin boolean := admin_token_valid(p_token);
   v_existing class_days;
-  v_source text := case when admin_token_valid(p_token) then 'admin' else coalesce(p_source, 'app') end;
+  v_source text := case when admin_token_valid(p_token) then 'admin' when p_source in ('app','offline') then p_source else 'app' end;
+  v_marked timestamptz := least(coalesce(p_marked_at, now()), now());
   r record;
 begin
   perform require_school();
@@ -31,7 +31,7 @@ begin
   end if;
 
   select * into v_existing from class_days where class_id = p_class and date = p_date for update;
-  if found and v_existing.updated_at > p_marked_at then
+  if found and not v_admin and v_existing.updated_at > v_marked then
     return jsonb_build_object('status', 'stale', 'updated_at', v_existing.updated_at);
   end if;
 
@@ -59,14 +59,17 @@ begin
   end loop;
 
   delete from absences where class_id = p_class and date = p_date;
+  -- Murid yang baru berpindah: buang rekod hari ini yang masih tercatat di kelas lama.
+  delete from absences where date = p_date and class_id <> p_class
+     and student_id in (select student_id from class_members(p_class, p_date));
   insert into absences(student_id, date, class_id, reason, note)
   select student_id, p_date, p_class, reason, note from _new_abs;
 
   insert into class_days(class_id, date, submitted_at, updated_at, source)
-  values (p_class, p_date, now(), p_marked_at, v_source)
+  values (p_class, p_date, now(), v_marked, v_source)
   on conflict (class_id, date) do update set updated_at = excluded.updated_at, source = excluded.source;
 
-  return jsonb_build_object('status', 'saved', 'updated_at', p_marked_at);
+  return jsonb_build_object('status', 'saved', 'updated_at', v_marked);
 end $$;
 
 create or replace function class_overview(p_date date)

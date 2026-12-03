@@ -10,10 +10,10 @@ insert into students(id, name, class_id, gender, race) values ('00000000-0000-00
 select lives_ok($$insert into absences(student_id,date,class_id,reason) values ('00000000-0000-0000-0000-0000000000a1','2026-12-02','00000000-0000-0000-0000-0000000000c1','Lain-lain')$$, 'Lain-lain tanpa catatan dibenarkan');
 select throws_ok($$insert into absences(student_id,date,class_id,reason) values ('00000000-0000-0000-0000-0000000000a1','2026-12-01','00000000-0000-0000-0000-0000000000c1','Ponteng')$$, '23514', null, 'sebab tidak sah ditolak');
 select test_login('orang@lain.com');
-select is_empty('select * from students', 'emel lain tidak nampak murid');
+select is_empty('select * from classes', 'emel lain tidak nampak kelas');
 select test_logout();
 select test_login('sekolah@ehadir.local');
-select isnt_empty('select * from students', 'akaun sekolah nampak murid');
+select isnt_empty('select * from classes', 'akaun sekolah nampak kelas');
 select throws_ok('select * from absences', '42501', null, 'absences tiada akses terus');
 select test_logout();
 select * from finish();

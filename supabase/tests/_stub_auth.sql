@@ -11,3 +11,5 @@ do $$ begin
 end $$;
 grant usage on schema auth to authenticated, anon;
 grant execute on all functions in schema auth to authenticated, anon;
+create table if not exists auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid);
+create table if not exists auth.refresh_tokens (id bigserial primary key, user_id varchar(255));

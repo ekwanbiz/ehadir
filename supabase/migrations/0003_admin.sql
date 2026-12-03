@@ -52,6 +52,9 @@ begin
   if length(coalesce(p_new, '')) < 8 then return false; end if;
   update auth.users set encrypted_password = crypt(p_new, gen_salt('bf'))
    where lower(email) = lower(setting('school_email')#>>'{}');
+  -- Log keluar semua peranti lama.
+  delete from auth.refresh_tokens where user_id in (select id::text from auth.users where lower(email) = lower(setting('school_email')#>>'{}'));
+  delete from auth.sessions where user_id in (select id from auth.users where lower(email) = lower(setting('school_email')#>>'{}'));
   perform log_admin('change_school_password');
   return true;
 end $$;
@@ -86,6 +89,7 @@ begin
   update student_classes set valid_to = v_today - 1 where student_id = p_id and valid_to is null;
   insert into student_classes(student_id, class_id, valid_from) values (p_id, p_class_id, v_today);
   update students set class_id = p_class_id where id = p_id;
+  update absences set class_id = p_class_id where student_id = p_id and date >= v_today;
   perform log_admin('move_student', jsonb_build_object('class_id', p_class_id), p_id, p_class_id, jsonb_build_object('class_id', v_old));
 end $$;
 
@@ -175,6 +179,14 @@ begin
     raise exception 'Tetapan % tidak boleh diubah', p_key;
   end if;
   if p_key = 'logo_data_url' and length(p_value#>>'{}') > 300 * 1024 then raise exception 'Logo melebihi 300 KB'; end if;
+  if p_key = 'lock_days' and not (jsonb_typeof(p_value) = 'number' and (p_value#>>'{}')::numeric between 0 and 60 and (p_value#>>'{}')::numeric = trunc((p_value#>>'{}')::numeric)) then
+    raise exception 'Hari kunci mesti nombor bulat 0 hingga 60'; end if;
+  if p_key in ('attention_consecutive','attention_total') and not (jsonb_typeof(p_value) = 'number' and (p_value#>>'{}')::numeric between 1 and 200 and (p_value#>>'{}')::numeric = trunc((p_value#>>'{}')::numeric)) then
+    raise exception 'Had perhatian mesti nombor bulat 1 hingga 200'; end if;
+  if p_key = 'alert_email' and not (p_value = 'null'::jsonb or (jsonb_typeof(p_value) = 'string' and p_value#>>'{}' ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$')) then
+    raise exception 'Emel amaran tidak sah'; end if;
+  if p_key = 'school_name' and not (p_value = 'null'::jsonb or (jsonb_typeof(p_value) = 'string' and length(p_value#>>'{}') <= 120)) then
+    raise exception 'Nama sekolah tidak sah'; end if;
   update settings set value = p_value where key = p_key;
   perform log_admin('set_setting', jsonb_build_object('key', p_key));
 end $$;
@@ -231,7 +243,7 @@ begin
     join class_days cd on cd.class_id = sc.class_id and cd.date >= sc.valid_from and (sc.valid_to is null or cd.date <= sc.valid_to)
     join classes c on c.id = sc.class_id
     left join absences a on a.student_id = sc.student_id and a.date = cd.date
-   where sc.student_id = p_student and extract(year from cd.date) = extract(year from today_my())
+   where sc.student_id = p_student and extract(year from cd.date) = extract(year from today_my()) and is_school_day(cd.date)
    order by cd.date desc;
 end $$;
 

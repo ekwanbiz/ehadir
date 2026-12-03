@@ -181,10 +181,11 @@ alter table change_log enable row level security;
 alter table sync_conflicts enable row level security;
 
 create policy classes_school_read on classes for select to authenticated using (is_school());
-create policy students_school_read on students for select to authenticated using (is_school() and active);
+-- Nama murid hanya dibaca melalui RPC (class_roster / fungsi admin), bukan jadual terus.
 
 grant usage on schema public to authenticated, anon;
-grant select on classes, students to authenticated;
+grant select on classes to authenticated;
+revoke all on students from authenticated, anon;
 revoke all on student_classes, class_days, absences, holidays, settings, admin_tokens,
   admin_login_attempts, change_log, sync_conflicts from authenticated, anon;
 revoke execute on function setting(text), class_of(uuid, date), students_init_membership() from public, authenticated, anon;

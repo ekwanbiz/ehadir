@@ -1,0 +1,8 @@
+:root {
+  --navy: #13294B; --navy-2: #1C3763; --gold: #E3A92B; --bg: #F4F1EA; --card: #FFFFFF;
+  --line: #E2DDD2; --ink: #16181D; --muted: #5A6070; --sub: #C9D3E6;
+  --ok: #1F7A4D; --ok-bg: #E4F2EA; --abs: #B4430E; --abs-bg: #FBE9DF; --info-bg: #EEF2F9;
+  --radius: 14px; --radius-sm: 10px;
+  --font: 'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --tap: 44px;
+}

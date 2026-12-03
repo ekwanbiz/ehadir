@@ -84,6 +84,7 @@ begin
       join class_days cd on cd.class_id = sc.class_id and cd.date >= sc.valid_from
                         and (sc.valid_to is null or cd.date <= sc.valid_to)
                         and extract(year from cd.date) = extract(year from today_my())
+                        and is_school_day(cd.date)
       left join absences a on a.student_id = sc.student_id and a.date = cd.date
   ), r as (
     select sd.student_id, sd.bad, row_number() over (partition by sd.student_id order by sd.date desc) as rn from sd

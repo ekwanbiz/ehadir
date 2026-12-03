@@ -37,34 +37,43 @@ end $$;
 
 create or replace function sync_import(p_secret text, p_rows jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare r jsonb; v_class uuid; v_date date; v_ids uuid[]; v_imp int := 0; v_conf int := 0; v_n int;
+declare r jsonb; v_class uuid; v_date date; v_ids uuid[]; v_imp int := 0; v_conf int := 0; v_n int; v_err jsonb := '[]'::jsonb;
 begin
   perform require_sync(p_secret);
   for r in select * from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
-    v_class := (r->>'class_id')::uuid;
-    v_date := (r->>'date')::date;
-    v_ids := array(select (x#>>'{}')::uuid from jsonb_array_elements(coalesce(r->'absent_ids', '[]'::jsonb)) x);
-    if not is_school_day(v_date) then continue; end if;
-    if not exists (select 1 from class_days where class_id = v_class and date = v_date) then
-      insert into class_days(class_id, date, updated_at, source) values (v_class, v_date, now(), 'sheet');
-      insert into absences(student_id, date, class_id)
-      select m.student_id, v_date, v_class from class_members(v_class, v_date) m where m.student_id = any(v_ids);
-      insert into change_log(action, class_id, date, new, source)
-      values ('sheet_import', v_class, v_date, jsonb_build_object('absent', cardinality(v_ids)), 'sheet');
-      v_imp := v_imp + 1;
-    else
-      insert into sync_conflicts(class_id, date, student_id, app_absent, sheet_absent)
-      select v_class, v_date, m.student_id,
-             exists (select 1 from absences a where a.student_id = m.student_id and a.date = v_date),
-             m.student_id = any(v_ids)
-        from class_members(v_class, v_date) m
-       where exists (select 1 from absences a where a.student_id = m.student_id and a.date = v_date) <> (m.student_id = any(v_ids))
-         and not exists (select 1 from sync_conflicts sc where sc.student_id = m.student_id and sc.date = v_date and not sc.resolved);
-      get diagnostics v_n = row_count;
-      v_conf := v_conf + v_n;
-    end if;
+    begin
+      v_class := (r->>'class_id')::uuid;
+      v_date := (r->>'date')::date;
+      v_ids := array(select (x#>>'{}')::uuid from jsonb_array_elements(coalesce(r->'absent_ids', '[]'::jsonb)) x);
+      if v_class is null or v_date is null then raise exception 'kelas atau tarikh kosong'; end if;
+      if not exists (select 1 from classes where id = v_class) then raise exception 'kelas tidak wujud'; end if;
+      if v_date > today_my() or not is_school_day(v_date) then continue; end if;
+      if not exists (select 1 from class_days where class_id = v_class and date = v_date) then
+        insert into class_days(class_id, date, updated_at, source) values (v_class, v_date, now(), 'sheet');
+        insert into absences(student_id, date, class_id)
+        select m.student_id, v_date, v_class from class_members(v_class, v_date) m where m.student_id = any(v_ids)
+        on conflict (student_id, date) do update set class_id = excluded.class_id;
+        insert into change_log(action, class_id, date, new, source)
+        values ('sheet_import', v_class, v_date, jsonb_build_object('absent', cardinality(v_ids)), 'sheet');
+        v_imp := v_imp + 1;
+      else
+        insert into sync_conflicts(class_id, date, student_id, app_absent, sheet_absent)
+        select v_class, v_date, m.student_id,
+               exists (select 1 from absences a where a.student_id = m.student_id and a.date = v_date),
+               m.student_id = any(v_ids)
+          from class_members(v_class, v_date) m
+         where exists (select 1 from absences a where a.student_id = m.student_id and a.date = v_date) <> (m.student_id = any(v_ids))
+           -- Jangan ulang konflik yang sama (termasuk yang sudah diselesaikan admin).
+           and not exists (select 1 from sync_conflicts sc where sc.student_id = m.student_id and sc.date = v_date
+                             and (not sc.resolved or sc.sheet_absent = (m.student_id = any(v_ids))));
+        get diagnostics v_n = row_count;
+        v_conf := v_conf + v_n;
+      end if;
+    exception when others then
+      v_err := v_err || jsonb_build_array(jsonb_build_object('class_id', r->>'class_id', 'date', r->>'date', 'error', sqlerrm));
+    end;
   end loop;
-  return jsonb_build_object('imported', v_imp, 'conflicts', v_conf);
+  return jsonb_build_object('imported', v_imp, 'conflicts', v_conf, 'errors', v_err);
 end $$;
 
 create or replace function sync_report(p_secret text, p_ok boolean, p_message text) returns void

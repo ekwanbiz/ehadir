@@ -14,9 +14,9 @@ select throws_ok($$select sync_export('salah', current_date - 30, current_date)$
 select is(jsonb_array_length(sync_export((select s from sec), current_date - 30, current_date)->'absences'), 1, 'export ada 1 ketidakhadiran');
 select is(jsonb_array_length(sync_export((select s from sec), current_date - 30, current_date)->'memberships'), 3, 'export ada keahlian');
 select is(sync_import((select s from sec), jsonb_build_array(jsonb_build_object('class_id','00000000-0000-0000-0000-0000000000c1','date',(select d2 from dd),'absent_ids',jsonb_build_array('00000000-0000-0000-0000-0000000000a3')))),
-  '{"imported":1,"conflicts":0}'::jsonb, 'import ke hari kosong');
+  '{"imported":1,"conflicts":0,"errors":[]}'::jsonb, 'import ke hari kosong');
 select is(sync_import((select s from sec), jsonb_build_array(jsonb_build_object('class_id','00000000-0000-0000-0000-0000000000c1','date',(select d1 from dd),'absent_ids',jsonb_build_array('00000000-0000-0000-0000-0000000000a2')))),
-  '{"imported":0,"conflicts":2}'::jsonb, 'beza = 2 konflik (ALI, BALA)');
+  '{"imported":0,"conflicts":2,"errors":[]}'::jsonb, 'beza = 2 konflik (ALI, BALA)');
 reset role;
 select is((select count(*)::int from absences where date=(select d1 from dd)), 1, 'konflik tidak ubah data');
 select is((select source from class_days where date=(select d2 from dd)), 'sheet', 'sumber sheet');
