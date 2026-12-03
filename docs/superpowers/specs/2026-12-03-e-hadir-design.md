@@ -57,7 +57,7 @@ Kebimbangan utama cikgu ialah app akan **down**. Sebab itu setiap hari data akan
 - **Google Apps Script** dalam Sheet yang disimpan di Drive **akaun DELIMa sekolah** (cadangan Claude, supaya Sheet kekal milik sekolah; boleh ditukar ke akaun Google lain), untuk backup dan untuk membawa data balik ke app.
 
 ### 3.7 Rupa
-- Bahagian atas app memaparkan **logo + "E-hadir"** sahaja, tanpa nama sekolah. **Admin memuat naik logo sekolah** dalam paparan admin (disimpan dalam tetapan pangkalan data sebagai imej kecil ≤ 300 KB). Logo yang sama digunakan sebagai ikon app di skrin utama telefon. Sebelum logo dimuat naik, ruang logo dibiarkan kosong.
+- Bahagian atas app memaparkan **logo + "E-hadir"**, dengan **nama sekolah** sebagai baris kecil di bawahnya (skrin utama telefon, login, menu sisi dashboard dan tajuk laporan Excel/PDF). **Admin mengisi nama sekolah dan memuat naik logo sekolah** dalam paparan admin (disimpan dalam tetapan pangkalan data sebagai imej kecil ≤ 300 KB). Logo yang sama digunakan sebagai ikon app di skrin utama telefon. Sebelum logo dimuat naik, ruang logo dibiarkan kosong.
 - Tidak bersemak, dengan UX yang sangat lancar.
 - **Dua paparan:** telefon (guru menanda kehadiran) dan **dashboard web untuk komputer** (analisis dan admin). Pada skrin lebar, app memaparkan menu sisi biru tua (Hari ini, Analisis kehadiran, Murid, Perlu perhatian, Urus murid & kelas, Hari cuti, Log perubahan, Tetapan) dengan kad angka, carta, senarai dan jadual dalam satu skrin. Rujukan: artboard "Dashboard web (komputer) · A".
 - **Arah rupa dipilih: A "Lencana"**: biru tua #13294B, emas #E3A92B, latar #F4F1EA, hijau hadir #1F7A4D, jingga tidak hadir #B4430E, fon Bricolage Grotesque. Rujukan skrin: https://claude.ai/artifact/HzcYM55iYgpmhre4LCMPoZ (Utama, Tanda, Panel sebab, Siap, Ringkasan).
@@ -88,7 +88,7 @@ Cikgu mahu **sebab tidak hadir**. Senarai sebab yang ditetapkan cikgu: **1. Saki
 - **Urus murid:** tambah, ubah, pindah kelas, dan padam. Padam ialah *soft delete*, iaitu murid disembunyikan tetapi rekod lamanya kekal. Murid juga boleh dimuat naik secara pukal daripada fail Excel.
 - **Urus kelas:** tambah, ubah nama dan susun kelas.
 - **Tukar PIN admin** dan **tukar kata laluan sekolah**.
-- **Muat naik logo sekolah.**
+- **Muat naik logo sekolah** dan **isi nama sekolah**.
 - **Konflik bawa balik:** senarai rekod yang bercanggah antara app dan Sheet, supaya admin boleh memilih yang betul (lihat 4.6).
 
 ### 4.5 Backup (8 malam setiap hari) — berdasarkan template sekolah
