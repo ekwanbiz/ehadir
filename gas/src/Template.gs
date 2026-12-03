@@ -11,40 +11,70 @@ var NAVY = '#13294B', GOLD = '#E3A92B', GREY = '#D9D9D9';
 function idCol_(dates) { return FIRST_DATE_COL + dateColumns(Number(dates[0].iso.slice(0, 4))).length; }
 function colA1_(c) { var s = ''; while (c > 0) { var m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = Math.floor((c - m) / 26); } return s; }
 
-function setupTemplates() {
-  var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
-  try {
-    var start = Date.now(), year = Number(todayMY_().slice(0, 4));
-    var data = rpc_('sync_export', { p_from: year + '-01-01', p_to: year + '-12-31' });
-    var holidays = new Set(data.holidays);
-    var dates = dateColumns(year);
-    for (var form = 1; form <= 5; form++) {
-      var key = 'FILE_ID_F' + form;
-      if (props_().getProperty(key) && props_().getProperty(key + '_DONE')) continue;
-      var ss = props_().getProperty(key) ? SpreadsheetApp.openById(props_().getProperty(key)) : SpreadsheetApp.create('F' + form + ' - KEHADIRAN (E-hadir)');
+var TIME_BUDGET_MS = 4.5 * 60 * 1000; // had selamat dalam 6 minit Apps Script
+
+function fileKey_(form, year) { return 'FILE_ID_F' + form + '_' + year; }
+function formFile_(form, year) {
+  var id = props_().getProperty(fileKey_(form, year));
+  return id ? SpreadsheetApp.openById(id) : null;
+}
+function overBudget_(start) { return Date.now() - start >= TIME_BUDGET_MS; }
+
+// Bina fail F1–F5 bagi satu tahun. Setiap tahun mendapat fail sendiri (fail tahun lepas tidak disentuh).
+// Pulangkan true jika semua siap; false jika masa habis (pemanggil menjadualkan sambungan).
+function ensureYearFiles_(year, data, start) {
+  var holidays = new Set(data.holidays), dates = dateColumns(year), builtNow = 0;
+  for (var form = 1; form <= 5; form++) {
+    var key = fileKey_(form, year), ss = formFile_(form, year);
+    if (!ss) {
+      ss = SpreadsheetApp.create('F' + form + ' - KEHADIRAN ' + year + ' (E-hadir)');
+      ss.setSpreadsheetTimeZone('Asia/Kuala_Lumpur');
       props_().setProperty(key, ss.getId());
-      var classes = data.classes.filter(function (c) { return c.form === form; });
-      classes.forEach(function (c) { if (!ss.getSheetByName(c.name)) buildClassTab_(ss, c, dates, holidays, data); });
-      buildSummaryTab_(ss, classes, dates);
-      var first = ss.getSheets()[0]; if (first.getName() === 'Sheet1' || first.getName() === 'Helaian1') ss.deleteSheet(first);
-      props_().setProperty(key + '_DONE', '1');
-      if (Date.now() - start > 4.5 * 60 * 1000 && form < 5) { // sambung dalam larian baharu (had 6 minit)
-        ScriptApp.newTrigger('setupTemplates').timeBased().after(60 * 1000).create();
-        SpreadsheetApp.getActive() && SpreadsheetApp.getActive().toast('Template F' + form + ' siap. Menyambung secara automatik…');
-        return;
-      }
     }
-    deleteTriggers_('setupTemplates');
-  } finally { lock.releaseLock(); }
-  nightlyBackup();
+    var classes = data.classes.filter(function (c) { return c.form === form; });
+    var built = false;
+    for (var i = 0; i < classes.length; i++) {
+      var c = classes[i], doneKey = 'TAB_DONE_' + c.id + '_' + year;
+      if (props_().getProperty(doneKey) && findTab_(ss, c)) continue;
+      if (builtNow > 0 && overBudget_(start)) return false; // sentiasa maju sekurang-kurangnya satu tab
+      var half = findTab_(ss, c); if (half) ss.deleteSheet(half); // tab separuh siap: bina semula
+      buildClassTab_(ss, c, dates, holidays);
+      props_().setProperty(doneKey, '1'); built = true; builtNow++;
+    }
+    if (built || !ss.getSheetByName('RUMUSAN KEHADIRAN')) buildSummaryTab_(ss, classes, dates);
+    var first = ss.getSheets()[0]; if (first && (first.getName() === 'Sheet1' || first.getName() === 'Helaian1') && ss.getSheets().length > 1) ss.deleteSheet(first);
+  }
+  return true;
 }
 
-function buildClassTab_(ss, c, dates, holidays, data) {
+function findTab_(ss, c) { return ss.getSheetByName(c.name); }
+
+function setupTemplates() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) { scheduleOnce_('setupTemplates', 5 * 60 * 1000); return; }
+  var done;
+  try {
+    var start = Date.now(), today = todayMY_(), year = Number(today.slice(0, 4));
+    var data = rpc_('sync_export', { p_from: today, p_to: today });
+    deleteOneOffTriggers_('setupTemplates');
+    done = ensureYearFiles_(year, data, start);
+    if (!done) { scheduleOnce_('setupTemplates', 60 * 1000); ui_toast_('Template sedang dibina. Ia menyambung sendiri — tunggu beberapa minit.'); return; }
+  } finally { lock.releaseLock(); }
+  scheduleOnce_('nightlyBackup', 60 * 1000); // sandaran pertama sebagai larian berasingan
+  ui_toast_('Template F1–F5 siap. Sandaran pertama bermula dalam 1 minit.');
+}
+
+function ui_toast_(msg) { try { SpreadsheetApp.getActive().toast(msg); } catch (e) { Logger.log(msg); } }
+
+function buildClassTab_(ss, c, dates, holidays) {
   var sh = ss.insertSheet(c.name);
   var nCols = idCol_(dates);
   if (sh.getMaxColumns() < nCols) sh.insertColumnsAfter(sh.getMaxColumns(), nCols - sh.getMaxColumns());
   var maxRow = MONTH_ROW + 2 + CAP;
   if (sh.getMaxRows() < maxRow) sh.insertRowsAfter(sh.getMaxRows(), maxRow - sh.getMaxRows());
+  // Pangkas baris/lajur lebihan supaya fail ringan dibuka di telefon (had 10 juta sel setiap fail).
+  if (sh.getMaxRows() > maxRow) sh.deleteRows(maxRow + 1, sh.getMaxRows() - maxRow);
+  if (sh.getMaxColumns() > nCols) sh.deleteColumns(nCols + 1, sh.getMaxColumns() - nCols);
   var last = colA1_(FIRST_DATE_COL + dates.length - 1);
 
   // Kepala
@@ -154,6 +184,11 @@ function buildSummaryTab_(ss, classes, dates) {
   ss.setActiveSheet(sh); ss.moveActiveSheet(ss.getNumSheets());
 }
 
-function deleteTriggers_(fn) {
-  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === fn) ScriptApp.deleteTrigger(t); });
+function scheduleOnce_(fn, ms) { ScriptApp.newTrigger(fn).timeBased().after(ms).create(); }
+function deleteOneOffTriggers_(fn) {
+  // Kekalkan pencetus harian 20:00; buang pencetus sambungan sekali-jalan.
+  var daily = props_().getProperty('DAILY_TRIGGER_ID');
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === fn && t.getUniqueId() !== daily) ScriptApp.deleteTrigger(t);
+  });
 }

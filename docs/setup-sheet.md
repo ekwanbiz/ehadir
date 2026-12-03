@@ -22,6 +22,9 @@ Sheet kehadiran asal sekolah **tidak disentuh langsung**. Skrip ini mencipta 5 f
 - Jika tanda dalam Sheet berbeza dengan app, ia masuk ke **Admin → Konflik** untuk dipilih.
 
 ## Nota
+- Setiap tahun baharu, skrip mencipta set F1–F5 baharu secara automatik pada sandaran pertama Januari. Fail tahun lepas kekal tanpa diubah.
+- *Hantar balik ke app* menunjukkan senarai dahulu (kelas, tarikh, bilangan tidak hadir). Tanda ⚠ = kurang separuh kelas bertanda hadir: semak sebelum tekan Yes.
+- Sandaran malam tidak memasukkan tanda Sheet ke app secara automatik. Jika tanda Sheet berbeza dengan app untuk hari yang sama, ia dihantar ke Konflik sebelum Sheet dikemas kini.
 - Lajur kelabu = hujung minggu / cuti. Google memberi amaran jika disunting.
 - Lajur tersembunyi selepas 31 Dis menyimpan ID murid. Jangan padam atau susun semula baris murid.
 - Jika sandaran gagal, e-mel amaran dihantar ke e-mel dalam Admin → Tetapan.

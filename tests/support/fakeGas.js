@@ -10,6 +10,7 @@ function makeSheet(name) {
     getName: () => sh.name,
     getMaxColumns: () => sh.maxCols, getMaxRows: () => sh.maxRows,
     insertColumnsAfter: (_, n) => { sh.maxCols += n; }, insertRowsAfter: (_, n) => { sh.maxRows += n; },
+    deleteRows: (r, n) => { sh.maxRows -= n; }, deleteColumns: (c, n) => { sh.maxCols -= n; },
     hideColumns: (c) => sh.hidden.add(c),
     clear: () => cells.clear(),
     get: (r, c) => cells.get(key(r, c)),
@@ -38,7 +39,8 @@ function makeSheet(name) {
 function makeSpreadsheet(id, title) {
   const sheets = [makeSheet('Sheet1')];
   const ss = {
-    id, title, sheets,
+    id, title, sheets, tz: 'America/New_York',
+    setSpreadsheetTimeZone: (z) => { ss.tz = z; }, getSpreadsheetTimeZone: () => ss.tz,
     getId: () => id,
     getSheets: () => sheets.slice(),
     getSheetByName: (n) => sheets.find(s => s.getName() === n) || null,
@@ -49,7 +51,8 @@ function makeSpreadsheet(id, title) {
   return chain(ss);
 }
 
-export function createGas({ rpc, today }) {
+export function createGas({ rpc, today, uiAnswer = 'YES', lockOk = true }) {
+  let env;
   const files = new Map(); const props = new Map(); const mails = []; const alerts = []; const triggers = [];
   let n = 0;
   const g = {
@@ -58,18 +61,25 @@ export function createGas({ rpc, today }) {
     SpreadsheetApp: {
       create: (t) => { const ss = makeSpreadsheet('file' + (++n), t); files.set(ss.getId(), ss); return ss; },
       openById: (id) => files.get(id),
-      getUi: () => ({ alert: m => alerts.push(m) }),
+      getUi: () => ({ alert: (a, b, btn) => { alerts.push(b === undefined ? a : a + '\n' + b); return btn ? env.uiAnswer : 'OK'; }, ButtonSet: { YES_NO: 'YES_NO' }, Button: { YES: 'YES', NO: 'NO' } }),
       getActive: () => null,
       newConditionalFormatRule: () => proxyNoop,
       ProtectionType: { SHEET: 'SHEET' },
     },
-    ScriptApp: { getProjectTriggers: () => triggers, deleteTrigger: () => {}, newTrigger: (fn) => chain({ create: () => { const t = { fn, getHandlerFunction: () => fn, getUniqueId: () => 't' + triggers.length }; triggers.push(t); return t; } }) },
-    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
+    ScriptApp: {
+      getProjectTriggers: () => triggers.slice(),
+      deleteTrigger: (t) => { const i = triggers.indexOf(t); if (i >= 0) triggers.splice(i, 1); },
+      newTrigger: (fn) => { const spec = { fn, kind: 'once' }; const b = chain({
+        timeBased: () => b, after: (ms) => { spec.after = ms; return b; }, everyDays: () => { spec.kind = 'daily'; return b; },
+        create: () => { const t = { ...spec, getHandlerFunction: () => fn, getUniqueId: () => 'u' + (++n) }; triggers.push(t); return t; } }); return b; },
+    },
+    LockService: { getScriptLock: () => ({ tryLock: () => env.lockOk, releaseLock: () => {} }) },
     MailApp: { sendEmail: (to, s, b) => mails.push({ to, s, b }) },
     Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@test' }) },
     Utilities: { formatDate: () => today },
     Logger: { log: () => {} },
     UrlFetchApp: { fetch: (url, opt) => { const name = url.split('/').pop(); const body = rpc(name, JSON.parse(opt.payload)); return { getResponseCode: () => 200, getContentText: () => JSON.stringify(body) }; } },
   };
-  return { g, files, props, mails, alerts, triggers };
+  env = { g, files, props, mails, alerts, triggers, uiAnswer, lockOk };
+  return env;
 }

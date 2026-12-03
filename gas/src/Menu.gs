@@ -7,7 +7,7 @@ function onOpen() {
     .addSeparator()
     .addItem('Sandar sekarang', 'nightlyBackup')
     .addItem('Hantar balik ke app', 'sendBackToApp')
-    .addItem('Senarai fail F1–F5', 'listFiles')
+    .addItem('Senarai fail F1–F5 tahun ini', 'listFiles')
     .addToUi();
 }
 
@@ -26,9 +26,9 @@ function installDailyTrigger() {
 }
 
 function listFiles() {
-  var lines = [];
+  var lines = [], year = Number(todayMY_().slice(0, 4));
   for (var f = 1; f <= 5; f++) {
-    var id = props_().getProperty('FILE_ID_F' + f);
+    var id = props_().getProperty(fileKey_(f, year));
     lines.push('F' + f + ': ' + (id ? 'https://docs.google.com/spreadsheets/d/' + id : '(belum)'));
   }
   ui_(lines.join('\n'));

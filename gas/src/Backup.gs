@@ -1,17 +1,12 @@
 // E-hadir — sandaran malam (20:00 MYT) dan "Hantar balik ke app".
-// Tidak pernah menyentuh Sheet asal sekolah: hanya fail F1–F5 yang dicipta oleh setupTemplates.
+// Tidak pernah menyentuh Sheet asal sekolah: hanya fail F1–F5 (setiap tahun) yang dicipta oleh skrip ini.
 
-function formFile_(form) {
-  var id = props_().getProperty('FILE_ID_F' + form);
-  return id ? SpreadsheetApp.openById(id) : null;
-}
-
-// Baca baris murid dari tab kelas (ikut ID tersembunyi, bukan nama).
+// Baca baris murid dari tab kelas (ikut ID tersembunyi, bukan nama) bagi lajur `dates` (boleh bermula di tengah tahun).
 function readTab_(sh, dates) {
   var idc = idCol_(dates);
   var names = sh.getRange(FIRST_ROW, 2, CAP, 1).getValues();
   var ids = sh.getRange(FIRST_ROW, idc, CAP, 1).getValues();
-  var cells = sh.getRange(FIRST_ROW, FIRST_DATE_COL, CAP, dates.length).getValues();
+  var cells = sh.getRange(FIRST_ROW, dates[0].col, CAP, dates.length).getValues();
   var rows = [];
   for (var i = 0; i < CAP; i++) {
     if (!ids[i][0]) continue;
@@ -21,18 +16,18 @@ function readTab_(sh, dates) {
 }
 
 function writeTab_(sh, rows, dates) {
-  if (rows.length > CAP) throw new Error('Kelas ' + sh.getName() + ' ada ' + rows.length + ' murid (had ' + CAP + ').');
+  if (rows.length > CAP) throw new Error(rows.length + ' murid melebihi had ' + CAP + ' baris');
   var idc = idCol_(dates);
   var nm = [], id = [], cells = [];
   for (var i = 0; i < CAP; i++) {
     var r = rows[i];
-    nm.push([r ? r.name + (r.active === false ? ' (TIDAK AKTIF)' : '') : '']);
+    nm.push([r ? String(r.name).replace(/ \(TIDAK AKTIF\)$/, '') + (r.active === false ? ' (TIDAK AKTIF)' : '') : '']);
     id.push([r ? r.studentId : '']);
     cells.push(r ? r.cells.map(function (v) { return v === true; }) : dates.map(function () { return false; }));
   }
   sh.getRange(FIRST_ROW, 2, CAP, 1).setValues(nm);
   sh.getRange(FIRST_ROW, idc, CAP, 1).setValues(id);
-  sh.getRange(FIRST_ROW, FIRST_DATE_COL, CAP, dates.length).setValues(cells);
+  sh.getRange(FIRST_ROW, dates[0].col, CAP, dates.length).setValues(cells);
 }
 
 function appTakenFor_(data, classId) {
@@ -41,36 +36,72 @@ function appTakenFor_(data, classId) {
   return s;
 }
 
+function gridFor_(data, classId, dates) {
+  return buildGrid({ students: data.students, memberships: data.memberships, classDays: data.class_days, absences: data.absences }, classId, dates);
+}
+
+// Tetingkap tulis biasa: dari 1 hari bulan lepas hingga hari ini (merangkumi kunci 7 hari dan kebanyakan isi lepas admin).
+function backupWindow_(all, today) {
+  var y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - 1;
+  var from = m >= 1 ? y + '-' + ('0' + m).slice(-2) + '-01' : y + '-01-01';
+  return all.filter(function (d) { return d.iso >= from && d.iso <= today; });
+}
+
+function sortedClasses_(data) {
+  return data.classes.slice().sort(function (a, b) { return a.form - b.form || (a.sort || 0) - (b.sort || 0) || (a.name < b.name ? -1 : 1); });
+}
+
 function nightlyBackup() {
-  var lock = LockService.getScriptLock(); if (!lock.tryLock(10000)) return;
-  var today = todayMY_(), state = props_().getProperty('BACKUP_STATE') || '';
-  var startForm = state.indexOf(today + '|') === 0 ? Number(state.split('|')[1]) : 1;
-  var start = Date.now();
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) { scheduleOnce_('nightlyBackup', 5 * 60 * 1000); return; }
+  var start = Date.now(), today = todayMY_(), year = Number(today.slice(0, 4));
   try {
-    if (!props_().getProperty('FILE_ID_F1')) throw new Error('Template belum disediakan. Jalankan "Sediakan template" dahulu.');
-    var year = Number(today.slice(0, 4));
+    deleteOneOffTriggers_('nightlyBackup');
+    scheduleOnce_('nightlyBackup', 7 * 60 * 1000); // pengawas: jika larian ini dibunuh pada 6 minit, ia disambung
     var data = rpc_('sync_export', { p_from: year + '-01-01', p_to: today });
-    var all = dateColumns(year), dates = all.filter(function (d) { return d.iso <= today; });
-    var holidays = new Set(data.holidays);
-    for (var form = startForm; form <= 5; form++) {
-      var ss = formFile_(form); if (!ss) continue;
-      data.classes.filter(function (c) { return c.form === form; }).forEach(function (c) {
-        var sh = ss.getSheetByName(c.name);
-        if (!sh) { buildClassTab_(ss, c, all, holidays, data); sh = ss.getSheetByName(c.name); buildSummaryTab_(ss, data.classes.filter(function (x) { return x.form === form; }), all); }
-        var grid = buildGrid({ students: data.students, memberships: data.memberships, classDays: data.class_days, absences: data.absences }, c.id, dates);
-        var merged = mergeIntoSheet(readTab_(sh, dates), grid, dates, appTakenFor_(data, c.id));
-        writeTab_(sh, merged, dates);
-      });
-      if (Date.now() - start > 4.5 * 60 * 1000 && form < 5) {
-        props_().setProperty('BACKUP_STATE', today + '|' + (form + 1));
-        ScriptApp.newTrigger('nightlyBackup').timeBased().after(60 * 1000).create();
+    if (!ensureYearFiles_(year, data, start)) return; // tahun baharu: fail sedang dibina, pengawas menyambung
+
+    var state = (props_().getProperty('BACKUP_STATE') || '').split('|');
+    var idx = state[0] === today ? Number(state[1]) : 0;
+    var errors = state[0] === today && state[2] ? JSON.parse(state[2]) : [];
+    var all = dateColumns(year), win = backupWindow_(all, today), ytd = all.filter(function (d) { return d.iso <= today; });
+    var classes = sortedClasses_(data), doneNow = 0;
+
+    for (; idx < classes.length; idx++) {
+      if (doneNow > 0 && overBudget_(start)) {
+        props_().setProperty('BACKUP_STATE', [today, idx, JSON.stringify(errors)].join('|'));
+        deleteOneOffTriggers_('nightlyBackup');
+        scheduleOnce_('nightlyBackup', 60 * 1000);
         return;
       }
+      var c = classes[idx]; doneNow++;
+      try {
+        var ss = formFile_(c.form, year), sh = findTab_(ss, c);
+        var fullKey = 'FULL_DONE_' + c.id + '_' + year;
+        var dates = props_().getProperty(fullKey) ? win : ytd;
+        if (!dates.length) continue;
+        var existing = readTab_(sh, dates), grid = gridFor_(data, c.id, dates), taken = appTakenFor_(data, c.id);
+        // Sebelum menimpa: tanda Sheet yang berbeza dengan app dihantar sebagai konflik untuk admin.
+        var diffs = rowsToSend(existing, grid, dates, taken).filter(function (r) { return taken.has(r.date); });
+        if (diffs.length) rpc_('sync_import', { p_rows: diffs.map(function (r) { return { class_id: c.id, date: r.date, absent_ids: r.absentIds }; }) });
+        writeTab_(sh, mergeIntoSheet(existing, grid, dates, taken), dates);
+        props_().setProperty(fullKey, '1');
+      } catch (e) {
+        errors.push(c.name + ': ' + (e.message || e));
+      }
     }
+
     props_().deleteProperty('BACKUP_STATE');
     deleteOneOffTriggers_('nightlyBackup');
-    rpc_('sync_report', { p_ok: true, p_message: 'Sandaran ' + today + ' berjaya' });
+    if (errors.length) {
+      var msg = 'Sandaran ' + today + ' siap kecuali ' + errors.length + ' kelas: ' + errors.join('; ');
+      rpc_('sync_report', { p_ok: false, p_message: msg });
+      alertEmail_('Sandaran E-hadir TIDAK LENGKAP (' + today + ')', msg + '\n\nKelas lain disandar seperti biasa.');
+    } else {
+      rpc_('sync_report', { p_ok: true, p_message: 'Sandaran ' + today + ' berjaya' });
+    }
   } catch (e) {
+    deleteOneOffTriggers_('nightlyBackup');
     try { rpc_('sync_report', { p_ok: false, p_message: String(e.message || e) }); } catch (ignored) {}
     alertEmail_('Sandaran E-hadir GAGAL (' + today + ')', 'Ralat: ' + (e.message || e) + '\n\nSila buka fail "E-hadir Kawalan" dan jalankan "Sandar sekarang". Jika app tidak dapat dibuka, guru boleh menanda terus dalam fail F1–F5.');
     throw e;
@@ -84,25 +115,30 @@ function alertEmail_(subject, body) {
   if (to) MailApp.sendEmail(to, subject, body);
 }
 
-// Hantar tanda yang dibuat dalam Sheet (semasa app down) balik ke app. Konflik pergi ke admin.
+// Hantar tanda yang dibuat dalam Sheet (semasa app down) balik ke app, selepas admin mengesahkan senarai.
 function sendBackToApp() {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(10000)) { ui_('Proses lain sedang berjalan. Cuba lagi sebentar.'); return; }
   try {
     var today = todayMY_(), year = Number(today.slice(0, 4));
     var data = rpc_('sync_export', { p_from: year + '-01-01', p_to: today });
     var dates = dateColumns(year).filter(function (d) { return d.iso <= today; });
-    var payload = [];
-    for (var form = 1; form <= 5; form++) {
-      var ss = formFile_(form); if (!ss) continue;
-      data.classes.filter(function (c) { return c.form === form; }).forEach(function (c) {
-        var sh = ss.getSheetByName(c.name); if (!sh) return;
-        var grid = buildGrid({ students: data.students, memberships: data.memberships, classDays: data.class_days, absences: data.absences }, c.id, dates);
-        rowsToSend(readTab_(sh, dates), grid, dates, appTakenFor_(data, c.id)).forEach(function (r) {
-          payload.push({ class_id: c.id, date: r.date, absent_ids: r.absentIds });
-        });
+    var payload = [], lines = [];
+    sortedClasses_(data).forEach(function (c) {
+      var ss = formFile_(c.form, year), sh = ss && findTab_(ss, c); if (!sh) return;
+      var existing = readTab_(sh, dates), taken = appTakenFor_(data, c.id);
+      rowsToSend(existing, gridFor_(data, c.id, dates), dates, taken).forEach(function (r) {
+        payload.push({ class_id: c.id, date: r.date, absent_ids: r.absentIds });
+        var total = existing.length, present = total - r.absentIds.length;
+        lines.push((present * 2 < total ? '⚠ ' : '') + c.name + ' — ' + Number(r.date.slice(8)) + '/' + Number(r.date.slice(5, 7)) + ': ' +
+          r.absentIds.length + ' tidak hadir daripada ' + total + (taken.has(r.date) ? ' (beza dengan app → Konflik)' : ''));
       });
-    }
+    });
     if (!payload.length) { ui_('Tiada tanda baharu dalam Sheet untuk dihantar.'); return; }
+    var shown = lines.slice(0, 25).join('\n') + (lines.length > 25 ? '\n… dan ' + (lines.length - 25) + ' lagi' : '');
+    var ui = SpreadsheetApp.getUi();
+    var ok = ui.alert('Hantar ' + payload.length + ' kelas-hari ke app?',
+      shown + '\n\n⚠ = kurang separuh murid bertanda hadir. Semak jika ia tersalah tanda.', ui.ButtonSet.YES_NO);
+    if (ok !== ui.Button.YES) { ui_('Dibatalkan. Tiada apa dihantar.'); return; }
     var imp = 0, conf = 0, errs = [];
     for (var i = 0; i < payload.length; i += 200) {
       var res = rpc_('sync_import', { p_rows: payload.slice(i, i + 200) });
@@ -115,12 +151,4 @@ function sendBackToApp() {
 
 function ui_(msg) {
   try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); }
-}
-
-function deleteOneOffTriggers_(fn) {
-  // Kekalkan pencetus harian 20:00; buang pencetus sambungan sekali-jalan.
-  var daily = props_().getProperty('DAILY_TRIGGER_ID');
-  ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (t.getHandlerFunction() === fn && t.getUniqueId() !== daily) ScriptApp.deleteTrigger(t);
-  });
 }
