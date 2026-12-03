@@ -2,7 +2,7 @@
 export function withTimeout(promise, ms) {
   let t;
   return Promise.race([
-    promise.finally(() => clearTimeout(t)),
+    Promise.resolve(promise).finally(() => clearTimeout(t)), // sb.rpc hanya "thenable", bukan Promise
     new Promise((_, rej) => { t = setTimeout(() => rej({ code: 'timeout', message: 'Tiada sambungan internet (talian lemah).' }), ms); }),
   ]);
 }

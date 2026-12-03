@@ -34,7 +34,8 @@ export function createClient() {
       async getSession() { return { data: { session } }; },
       onAuthStateChange() { return { data: { subscription: { unsubscribe() {} } } }; },
     },
-    async rpc(name, args) { window.__calls.push([name, args]); return name in R ? { data: R[name], error: null } : { data: null, error: { message: 'tiada mock: ' + name } }; },
+    // Seperti supabase-js sebenar: rpc() memulangkan "thenable" (ada .then sahaja, tiada .finally).
+    rpc(name, args) { window.__calls.push([name, args]); const out = name in R ? { data: R[name], error: null } : { data: null, error: { message: 'tiada mock: ' + name } }; return { then: (ok, bad) => Promise.resolve(out).then(ok, bad) }; },
     from() { const q = { select: () => q, eq: () => q, order: () => q, then: (res) => res({ data: classes, error: null }) }; return q; },
   };
 }
