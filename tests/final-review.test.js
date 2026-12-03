@@ -62,3 +62,10 @@ describe('I6: guru boleh pilih 7 hari sekolah terakhir', () => {
   it('langkau hujung minggu dan cuti, hari ini dahulu', () =>
     expect(recentSchoolDays('2026-12-03', new Set(['2026-12-01']), 4)).toEqual(['2026-12-03', '2026-12-02', '2026-11-30', '2026-11-27']));
 });
+
+describe('withTimeout dengan "thenable" (sb.rpc bukan Promise sebenar)', () => {
+  it('menerima objek yang hanya ada .then', async () => {
+    const thenable = { then: (res) => res(7) };
+    expect(await withTimeout(thenable, 8000)).toBe(7);
+  });
+});
