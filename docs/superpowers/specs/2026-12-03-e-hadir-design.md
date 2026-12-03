@@ -43,7 +43,7 @@ Kebimbangan utama cikgu ialah app akan **down**. Sebab itu setiap hari data akan
 
 ### 3.4 Analisis
 - **Admin (penuh):** peratus hadir, bilangan, dan lain-lain yang logik. Lihat 4.4.
-- **Semua guru (ringkasan):** ringkasan kehadiran, serta **bilangan murid mengikut kaum dan jantina untuk setiap kelas**. Peratus hadir mengikut kaum **tidak** dipaparkan.
+- **Semua guru (tab Analisis):** bahagian Kehadiran (jumlah sahaja) dan bahagian Murid (bilangan murid mengikut jantina dan kaum bagi setiap kelas). Lihat 4.2.
 
 ### 3.5 Backup ke Google Sheet
 - **Sekali sehari, pukul 8:00 malam** (waktu Malaysia).
@@ -57,7 +57,7 @@ Kebimbangan utama cikgu ialah app akan **down**. Sebab itu setiap hari data akan
 - **Google Apps Script** dalam Sheet yang disimpan di Drive akaun DELIMa sekolah, untuk backup dan untuk membawa data balik ke app.
 
 ### 3.7 Rupa
-- Bahagian atas app memaparkan **logo + "E-hadir"** sahaja, tanpa nama sekolah. **Admin memuat naik logo sekolah** dalam paparan admin (disimpan di Supabase Storage). Logo yang sama digunakan sebagai ikon app di skrin utama telefon. Sebelum logo dimuat naik, ruang logo dibiarkan kosong.
+- Bahagian atas app memaparkan **logo + "E-hadir"** sahaja, tanpa nama sekolah. **Admin memuat naik logo sekolah** dalam paparan admin (disimpan dalam tetapan pangkalan data sebagai imej kecil ≤ 300 KB). Logo yang sama digunakan sebagai ikon app di skrin utama telefon. Sebelum logo dimuat naik, ruang logo dibiarkan kosong.
 - Tidak bersemak, dengan UX yang sangat lancar.
 - **Arah rupa dipilih: A "Lencana"**: biru tua #13294B, emas #E3A92B, latar #F4F1EA, hijau hadir #1F7A4D, jingga tidak hadir #B4430E, fon Bricolage Grotesque. Rujukan skrin: https://claude.ai/artifact/HzcYM55iYgpmhre4LCMPoZ (Utama, Tanda, Panel sebab, Siap, Ringkasan).
 
@@ -67,7 +67,7 @@ Kebimbangan utama cikgu ialah app akan **down**. Sebab itu setiap hari data akan
 Sesetengah domain DELIMa menyekat log masuk ke app pihak ketiga. Sebelum membina apa-apa yang lain, buat satu halaman ujian kecil (Supabase + Google OAuth) dan cuba log masuk dengan akaun DELIMa sekolah. **Jika gagal, berhenti dan bincang semula dengan cikgu.** Pilihan ganti ialah membina terus dalam Apps Script.
 
 ### 4.2 Skrin guru (telefon dahulu)
-1. **Login:** logo sekolah, nama sekolah dan butang "Log masuk dengan Google".
+1. **Login:** logo sekolah, "E-hadir" dan butang "Log masuk dengan Google".
 2. **Utama:** tarikh hari ini dan kad besar untuk setiap kelas, dikumpulkan mengikut tingkatan. Setiap kad menunjukkan status: ✓ hijau "28/30 · 7:52" jika sudah diambil, atau "belum".
 3. **Tanda kehadiran:** semua murid secara lalai bertanda **hadir**. Guru hanya mengetik murid yang tidak hadir. Butang besar "Hantar" diletakkan di bawah, dengan kiraan langsung seperti "28 hadir · 2 tidak hadir".
 4. **Siap:** "Siap ✓ 28/30 hadir · 7:52 pagi", kemudian kembali ke skrin utama.
@@ -167,8 +167,9 @@ Cikgu memilih A, dengan jadual **sekali sehari pada pukul 8 malam**. Claude menc
 
 ## 6. Soalan terbuka
 
+Tiada.
 
 ## 7. Diserahkan kepada pembina
 - Struktur jadual Supabase yang tepat, dan cara import Excel.
 - Pilihan perpustakaan carta dan penjana PDF.
-- Gaya visual terperinci, mengikut identiti sekolah apabila logo dan warna diterima.
+- Butiran visual kecil, mengikut artboard arah A.
