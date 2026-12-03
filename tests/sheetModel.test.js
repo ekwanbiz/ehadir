@@ -79,3 +79,29 @@ describe('monthSchoolDays & lockedColumns', () => {
     expect(cols).toEqual([col('2026-12-02').col, col('2026-12-05').col, col('2026-12-06').col]);
   });
 });
+
+describe('rowsToSend', () => {
+  const dates = dec.slice(0, 3); // 1–3 Dis
+  const grid = { rows: [
+    { studentId: 'a', name: 'A', cells: [true, true, null] },
+    { studentId: 'b', name: 'B', cells: [true, false, null] },
+  ] };
+  const app = new Set(['2026-12-01', '2026-12-02']);
+  it('hantar lajur Sheet-sahaja dan lajur app yang diubah dalam Sheet sahaja', () => {
+    const existing = [
+      { studentId: 'a', name: 'A', cells: [true, true, true] },   // 1 Dis sama; 2 Dis sama; 3 Dis Sheet-sahaja
+      { studentId: 'b', name: 'B', cells: [true, true, false] },  // 2 Dis diubah dalam Sheet (b hadir)
+    ];
+    expect(M.rowsToSend(existing, grid, dates, app)).toEqual([
+      { date: '2026-12-02', absentIds: [] },
+      { date: '2026-12-03', absentIds: ['b'] },
+    ]);
+  });
+  it('lajur app yang dikosongkan dalam Sheet tidak dihantar', () => {
+    const existing = [
+      { studentId: 'a', name: 'A', cells: [false, true, null] },
+      { studentId: 'b', name: 'B', cells: [false, false, null] },
+    ];
+    expect(M.rowsToSend(existing, grid, dates, app)).toEqual([]);
+  });
+});

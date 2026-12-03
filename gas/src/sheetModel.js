@@ -80,6 +80,26 @@ function readTaken(existingRows, dates, appTakenIsos) {
   return out;
 }
 
+// Baris untuk sync_import: lajur Sheet-sahaja yang diisi, dan lajur app yang diubah dalam Sheet.
+// Lajur tanpa sebarang ✓ dianggap kosong dan diabaikan (server yang menentukan konflik).
+function rowsToSend(existingRows, grid, dates, appTakenIsos) {
+  var g = {};
+  grid.rows.forEach(function (r) { g[r.studentId] = r; });
+  var out = [];
+  dates.forEach(function (d, i) {
+    if (!existingRows.some(function (r) { return r.cells[i] === true; })) return;
+    if (appTakenIsos.has(d.iso)) {
+      var changed = existingRows.some(function (r) {
+        var gr = g[r.studentId];
+        return gr && gr.cells[i] !== null && (r.cells[i] === true) !== gr.cells[i];
+      });
+      if (!changed) return;
+    }
+    out.push({ date: d.iso, absentIds: existingRows.filter(function (r) { return r.cells[i] !== true; }).map(function (r) { return r.studentId; }) });
+  });
+  return out;
+}
+
 function lockedColumns(dates, holidaysSet) {
   return dates.filter(function (d) { return d.dow === 0 || d.dow === 6 || holidaysSet.has(d.iso); }).map(function (d) { return d.col; });
 }
@@ -89,6 +109,6 @@ function monthSchoolDays(year, month, holidaysSet) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { dateColumns: dateColumns, buildGrid: buildGrid, mergeIntoSheet: mergeIntoSheet, readTaken: readTaken,
+  module.exports = { dateColumns: dateColumns, buildGrid: buildGrid, mergeIntoSheet: mergeIntoSheet, readTaken: readTaken, rowsToSend: rowsToSend,
     lockedColumns: lockedColumns, monthSchoolDays: monthSchoolDays, FIRST_DATE_COL: FIRST_DATE_COL, BULAN_BM: BULAN_BM };
 }
