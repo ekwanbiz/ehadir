@@ -1,4 +1,5 @@
 begin;
+update settings set value = 'false'::jsonb where key = 'admin_pin_is_default'; -- PIN lalai disekat (0006); ujian ini bukan tentang PIN
 select plan(1);
 select test_seed_class();
 create temp table dd as

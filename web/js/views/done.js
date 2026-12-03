@@ -1,5 +1,5 @@
 import { html, icon } from '../ui.js';
-import { formatTime } from '../dates.js';
+import { formatTime, todayMY } from '../dates.js';
 import { outbox } from '../app.js';
 
 export function render(root, params) {
@@ -11,7 +11,7 @@ export function render(root, params) {
     saved: html`Kehadiran <b style="color:#fff">${last.name}</b> dihantar pada ${formatTime(last.at)}`,
     pending: html`Kehadiran <b style="color:#fff">${last.name}</b> disimpan dalam telefon. Akan dihantar automatik bila ada internet.`,
     stale: html`Kehadiran ${last.name} telah dikemas kini oleh guru lain${last.updated_at ? html` pada ${formatTime(last.updated_at)}` : ''}. Semak semula.`,
-    locked: html`Rekod lebih 7 hari hanya boleh diubah oleh admin.`,
+    locked: html`Rekod lebih 7 hari hanya boleh diubah oleh admin (Admin → Isi tarikh lepas).`,
     holiday: html`Hari ini hari cuti — kehadiran tidak disimpan.`,
     future: html`Tarikh belum tiba — kehadiran tidak disimpan.`,
   }[st] ?? html`Kehadiran ${last.name} dihantar.`;
@@ -29,7 +29,7 @@ export function render(root, params) {
     </main>
     <footer style="padding:16px 20px calc(28px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:10px; max-width:560px; width:100%; margin:0 auto">
       <a class="btn gold big" href="${back}">Kembali ke senarai kelas</a>
-      <a class="btn big" href="#/${last.backfill ? `admin/isi-lepas/${params.id}/${last.date}` : `kelas/${params.id}`}" style="background:transparent; color:#fff; border-color:rgba(255,255,255,.3)">${st === 'stale' ? 'Buka semula' : `Ubah kehadiran ${last.name}`}</a>
+      <a class="btn big" href="#/${last.backfill ? `admin/isi-lepas/${params.id}/${last.date}` : `kelas/${params.id}${last.date && last.date !== todayMY() ? '/' + last.date : ''}`}" style="background:transparent; color:#fff; border-color:rgba(255,255,255,.3)">${st === 'stale' ? 'Buka semula' : `Ubah kehadiran ${last.name}`}</a>
     </footer>
   </div>`.s;
 }

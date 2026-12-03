@@ -59,3 +59,10 @@ export function rangeFor(kind, s) {
   }
   throw new Error('jenis tempoh tidak dikenali: ' + kind);
 }
+
+// n hari sekolah terakhir (termasuk hari ini jika hari sekolah), terbaharu dahulu.
+export function recentSchoolDays(today, holidays = new Set(), n = 7) {
+  const out = [];
+  for (let d = today; out.length < n; d = addDays(d, -1)) if (isSchoolDay(d, holidays)) out.push(d);
+  return out;
+}

@@ -34,7 +34,7 @@ with sync_playwright() as p:
     pg.screenshot(path=f'{OUT}/04-mark.png')
     pg.click('[data-send]'); pg.wait_for_selector('.done-page'); pg.screenshot(path=f'{OUT}/05-done.png')
     calls = pg.evaluate('window.__calls.filter(c => c[0]=="submit_class_day")')
-    assert calls and calls[-1][1]['p_absences'] == [{'student_id': 's5', 'reason': 'Lain-lain'}], calls
+    assert calls and calls[-1][1]['p_absences'] == [{'student_id': '00000000-0000-4000-8000-000000000005', 'reason': 'Lain-lain'}], calls
     pg.goto('http://127.0.0.1:8765/#/analisis/kehadiran'); pg.wait_for_selector('.bar'); pg.screenshot(path=f'{OUT}/06-analisis.png')
     pg.click('[data-kind=pilih]'); pg.wait_for_selector('[data-from]')
     pg.goto('http://127.0.0.1:8765/#/analisis/murid'); pg.wait_for_selector('table.t tfoot'); pg.screenshot(path=f'{OUT}/07-murid.png')
@@ -42,9 +42,21 @@ with sync_playwright() as p:
     for d in '123456': pg.click(f'[data-d="{d}"]')
     pg.click('[data-ok]'); pg.wait_for_selector('.kpi'); pg.screenshot(path=f'{OUT}/08-admin-today.png')
     for path, sel in [('admin/analisis', '.bar'), ('admin/perhatian', 'table'), ('admin/murid', 'table'), ('admin/cuti', 'form'), ('admin/log', 'table'),
-                      ('admin/konflik', 'table'), ('admin/tetapan', '[data-form=pin]'), ('admin/isi-lepas', '[data-date]'), ('admin/murid/s5', '.kpi')]:
+                      ('admin/konflik', 'table'), ('admin/tetapan', '[data-form=pin]'), ('admin/isi-lepas', '[data-date]'), ('admin/murid/00000000-0000-4000-8000-000000000005', '.kpi')]:
         pg.goto(f'http://127.0.0.1:8765/#/{path}'); pg.wait_for_selector(sel, timeout=5000)
     pg.screenshot(path=f'{OUT}/09-admin-settings-phone.png')
+    # Semakan akhir: PIN lalai → semua laluan admin dihantar ke Tukar PIN sahaja
+    pg.evaluate("sessionStorage.setItem('ehadir_force_pin','1')")
+    pg.goto('http://127.0.0.1:8765/#/admin/analisis'); pg.wait_for_selector('[data-form=pin]')
+    assert pg.query_selector('[data-form=pw]') is None and '#/admin/tetapan' in pg.url, pg.url
+    pg.evaluate("sessionStorage.removeItem('ehadir_force_pin')")
+    # Semakan akhir: pautan berniat jahat tidak menjalankan skrip
+    pg.goto('http://127.0.0.1:8765/#/kelas/%3Cimg%20src%3Dx%20onerror%3Dwindow.__x%3D1%3E'); pg.wait_for_selector('.class-card')
+    assert pg.evaluate('window.__x') is None
+    # Semakan akhir: guru boleh pilih tarikh lepas (7 hari sekolah)
+    chips = pg.query_selector_all('[data-day]'); assert len(chips) >= 7, len(chips)
+    chips[2].click(); pg.wait_for_selector('.class-card')
+    assert '/kelas/' in pg.get_attribute('.class-card', 'href') and pg.get_attribute('.class-card', 'href').count('/') == 3, pg.get_attribute('.class-card', 'href')
     # komputer
     d = page_for(1440, 900)
     d.goto('http://127.0.0.1:8765/'); d.wait_for_selector('form')

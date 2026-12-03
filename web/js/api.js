@@ -1,5 +1,6 @@
 // Sambungan Supabase. Semua data melalui RPC (fungsi pelayan).
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0'; // versi tetap: kemas kini luar tidak memecahkan app
+import { withTimeout, shouldClearAdmin } from './net.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, idToEmail } from './config.js';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -22,10 +23,12 @@ export const signOut = () => sb.auth.signOut();
 export async function session() { return (await sb.auth.getSession()).data.session; }
 
 export async function rpc(name, args = {}) {
-  const { data, error } = await sb.rpc(name, args);
+  // Had 8 saat: talian lemah tidak membuat butang tergantung (kehadiran kekal dalam baris gilir).
+  const { data, error } = await withTimeout(sb.rpc(name, args), 8000);
   if (error) {
     const e = { code: error.code, message: bm(error.message) };
-    if (error.message?.includes('token admin tidak sah')) { sessionStorage.removeItem('ehadir_admin_token'); }
+    if (shouldClearAdmin(error.message, args.p_token, sessionStorage.getItem('ehadir_admin_token'))) sessionStorage.removeItem('ehadir_admin_token');
+    if (error.message?.includes('PIN lalai')) { sessionStorage.setItem('ehadir_force_pin', '1'); e.message = 'Tukar PIN admin asal dahulu (Admin → Tetapan).'; }
     throw e;
   }
   return data;

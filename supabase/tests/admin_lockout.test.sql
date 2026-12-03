@@ -1,4 +1,5 @@
 begin;
+update settings set value = 'false'::jsonb where key = 'admin_pin_is_default'; -- PIN lalai disekat (0006); ujian ini bukan tentang PIN
 select plan(2);
 select test_login('sekolah@ehadir.local');
 select admin_login('000001'); select admin_login('000002'); select admin_login('000003'); select admin_login('000004'); select admin_login('000005');

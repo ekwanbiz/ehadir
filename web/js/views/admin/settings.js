@@ -14,15 +14,16 @@ async function shrink(file) {
 export async function render(root) {
   const body = adminPage(root, 'admin-settings', 'Tetapan');
   const tok = adminToken();
-  const set = await rpc('admin_get_settings', { p_token: tok });
-  const st = await rpc('admin_status', { p_token: tok });
-  const b = cachedBranding();
   const force = sessionStorage.getItem('ehadir_force_pin');
+  // PIN lalai: pelayan hanya membenarkan tukar PIN, jadi jangan panggil fungsi admin lain.
+  const set = force ? {} : await rpc('admin_get_settings', { p_token: tok });
+  const st = force ? {} : await rpc('admin_status', { p_token: tok });
+  const b = cachedBranding();
   let secret = null;
   const card = (title, inner, key) => html`<form class="card" data-form="${key}"><h2 class="h2">${title}</h2>${inner}<p class="error" role="alert" hidden></p></form>`;
   const draw = () => {
     body.innerHTML = html`
-      ${force ? html`<p class="banner warn" role="alert">Sila tukar PIN admin asal (123456) sekarang.</p>` : ''}
+      ${force ? html`<p class="banner warn" role="alert">PIN admin asal (123456) diketahui umum. Tukar PIN dahulu sebelum menggunakan paparan admin.</p>` : ''}
       <div class="row-wrap">
         ${card('Tukar PIN admin', html`
           <label class="field">PIN semasa<input name="old" inputmode="numeric" autocomplete="off" required></label>
@@ -58,13 +59,14 @@ export async function render(root) {
           <label class="field">Taip PADAM untuk sahkan<input name="confirm" autocomplete="off"></label>
           <button class="btn danger" style="align-self:flex-start">Padam data dummy</button>`, 'dummy')}
       </div>`.s;
+    if (force) body.querySelectorAll('[data-form]:not([data-form="pin"])').forEach(f => f.remove());
     const forms = Object.fromEntries([...body.querySelectorAll('[data-form]')].map(f => [f.dataset.form, f]));
-    const guard = (f, fn) => f.onsubmit = async e => {
+    const guard = (f, fn) => f && (f.onsubmit = async e => {
       e.preventDefault(); const err = f.querySelector('.error'); err.hidden = true;
       const btn = f.querySelector('button:not([type=button])'); btn.disabled = true;
       try { await fn(f); } catch (x) { err.textContent = x.message; err.hidden = false; }
       btn.disabled = false;
-    };
+    });
     guard(forms.pin, async f => {
       if (!/^\d{6,8}$/.test(f.new.value)) throw new Error('PIN mesti 6 hingga 8 digit.');
       if (!(await rpc('admin_change_pin', { p_token: tok, p_old: f.old.value, p_new: f.new.value }))) throw new Error('PIN semasa salah.');

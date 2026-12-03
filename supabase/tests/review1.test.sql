@@ -1,4 +1,5 @@
 begin;
+update settings set value = 'false'::jsonb where key = 'admin_pin_is_default'; -- PIN lalai disekat (0006); ujian ini bukan tentang PIN
 select plan(14);
 select test_seed_class();
 insert into auth.users(id, email, encrypted_password) values ('00000000-0000-0000-0000-00000000aaaa','sekolah@ehadir.local','x');

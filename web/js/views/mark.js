@@ -17,8 +17,8 @@ const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } 
 
 // params: { id } untuk hari ini, atau { id, date } dari Admin → Isi tarikh lepas.
 export async function render(root, params) {
-  const backfill = !!params.date;
-  const date = params.date || todayMY();
+  const backfill = location.hash.startsWith('#/admin');   // Admin → Isi tarikh lepas
+  const date = params.date || todayMY();                   // guru: hari ini atau 7 hari sekolah terakhir
   const token = backfill ? adminToken() : null;
   const main = frame(root, backfill ? 'admin-backfill' : 'home');
   root.querySelector('.bottom-nav')?.remove(); // skrin tanda: fokus, butang Hantar tidak dilindungi menu

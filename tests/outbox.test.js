@@ -15,7 +15,7 @@ describe('outbox', () => {
   it('ralat rangkaian: item kekal', async () => {
     const ob = createOutbox(mem(), vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     ob.enqueue(item('c1', '2026-12-03'));
-    expect(await ob.flush()).toEqual({ sent: 0, stale: 0, failed: 1, results: [] });
+    expect(await ob.flush()).toEqual({ sent: 0, stale: 0, rejected: 0, failed: 1, results: [] });
     expect(ob.pending()).toHaveLength(1);
   });
   it('berjaya: baris gilir kosong', async () => {
@@ -41,14 +41,16 @@ describe('outbox', () => {
     await Promise.all([a, b]);
     expect(send).toHaveBeenCalledTimes(1);
   });
-  it('item yang diganti semasa dihantar tidak hilang', async () => {
-    let resolve; const send = vi.fn(() => new Promise(r => { resolve = r; }));
+  it('item yang diganti semasa dihantar tidak hilang (dihantar dalam flush yang sama)', async () => {
+    let first = true, resolveFirst;
+    const send = vi.fn(() => first ? (first = false, new Promise(r => { resolveFirst = r; })) : Promise.resolve({ status: 'saved' }));
     const ob = createOutbox(mem(), send);
     ob.enqueue(item('c1', '2026-12-03', [{ student_id: 'a' }]));
     const p = ob.flush();
     ob.enqueue(item('c1', '2026-12-03', [{ student_id: 'b' }]));
-    resolve({ status: 'saved' }); await p;
-    expect(ob.pending()).toHaveLength(1);
-    expect(ob.pending()[0].absences[0].student_id).toBe('b');
+    resolveFirst({ status: 'saved' }); await p;
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1][0].absences[0].student_id).toBe('b');
+    expect(ob.pending()).toHaveLength(0);
   });
 });

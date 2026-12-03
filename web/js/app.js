@@ -2,7 +2,7 @@
 import { sb, session, signOut, rpc, loadBranding, adminToken, setAdminToken } from './api.js';
 import { route, match, go } from './router.js';
 import { createOutbox } from './outbox.js';
-import { toast } from './ui.js';
+import { toast, esc } from './ui.js';
 
 const root = document.getElementById('app');
 
@@ -12,12 +12,14 @@ export const outbox = createOutbox(localStorage, it =>
 export async function flushOutbox() {
   if (!outbox.pending().length || !navigator.onLine) return;
   const r = await outbox.flush();
-  if (r.sent || r.stale) window.dispatchEvent(new CustomEvent('outbox-flushed', { detail: r }));
+  if (r.sent || r.stale || r.rejected) window.dispatchEvent(new CustomEvent('outbox-flushed', { detail: r }));
   if (r.stale) toast('Satu kelas telah dikemas kini oleh guru lain. Semak semula.', 4000);
+  if (r.rejected) toast(`${r.rejected} rekod tidak diterima (dikunci/cuti). Lihat senarai di halaman utama.`, 6000);
 }
 
 route('/', () => import('./views/home.js'));
 route('/kelas/:id', () => import('./views/mark.js'));
+route('/kelas/:id/:date', () => import('./views/mark.js'));
 route('/siap/:id', () => import('./views/done.js'));
 route('/analisis/kehadiran', () => import('./views/analisis-kehadiran.js'));
 route('/analisis/murid', () => import('./views/analisis-murid.js'));
@@ -57,12 +59,14 @@ async function render() {
     gate.render(root, { onDone: render });
     return;
   }
+  // PIN lalai: pelayan menyekat semua fungsi admin sehingga PIN ditukar.
+  if (m.path.startsWith('/admin') && m.path !== '/admin/tetapan' && sessionStorage.getItem('ehadir_force_pin')) { go('/admin/tetapan'); return; }
   try {
     const view = await m.load();
     await view.render(root, m.params);
   } catch (e) {
     console.error(e);
-    root.innerHTML = `<div class="center-page"><div class="login-card"><p class="error" role="alert">${(e && e.message) || 'Ralat tidak dijangka.'}</p><a class="btn primary" href="#/">Kembali</a></div></div>`;
+    root.innerHTML = `<div class="center-page"><div class="login-card"><p class="error" role="alert">${esc((e && e.message) || 'Ralat tidak dijangka.')}</p><a class="btn primary" href="#/">Kembali</a></div></div>`;
   }
   root.querySelector('#main')?.focus({ preventScroll: true });
 }

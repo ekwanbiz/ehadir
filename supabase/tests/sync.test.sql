@@ -1,4 +1,5 @@
 begin;
+update settings set value = 'false'::jsonb where key = 'admin_pin_is_default'; -- PIN lalai disekat (0006); ujian ini bukan tentang PIN
 select plan(10);
 select test_seed_class();
 create temp table dd as select test_weekday_on_or_before(today_my()-1) d1, test_weekday_on_or_before(test_weekday_on_or_before(today_my()-1)-1) d2;

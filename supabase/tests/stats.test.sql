@@ -1,4 +1,5 @@
 begin;
+update settings set value = 'false'::jsonb where key = 'admin_pin_is_default'; -- PIN lalai disekat (0006); ujian ini bukan tentang PIN
 select plan(9);
 select test_seed_class();
 insert into students(id, name, class_id, gender, race) values
