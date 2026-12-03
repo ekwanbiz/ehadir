@@ -36,6 +36,7 @@ with sync_playwright() as p:
     calls = pg.evaluate('window.__calls.filter(c => c[0]=="submit_class_day")')
     assert calls and calls[-1][1]['p_absences'] == [{'student_id': '00000000-0000-4000-8000-000000000005', 'reason': 'Lain-lain'}], calls
     pg.goto('http://127.0.0.1:8765/#/analisis/kehadiran'); pg.wait_for_selector('.bar'); pg.screenshot(path=f'{OUT}/06-analisis.png')
+    w = pg.eval_on_selector('.bar .fill', 'e => e.getBoundingClientRect().width'); assert w > 20, f'bar kosong: lebar isian {w}'
     pg.click('[data-kind=pilih]'); pg.wait_for_selector('[data-from]')
     pg.goto('http://127.0.0.1:8765/#/analisis/murid'); pg.wait_for_selector('table.t tfoot'); pg.screenshot(path=f'{OUT}/07-murid.png')
     pg.goto('http://127.0.0.1:8765/#/admin'); pg.wait_for_selector('.pinpad')
